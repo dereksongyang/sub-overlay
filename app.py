@@ -594,7 +594,7 @@ def main():
             if not path:
                 continue
             try:
-                if os.path.getsize(path) > 500_000:
+                if os.path.exists(path) and os.path.getsize(path) > 500_000:
                     os.remove(path)
                 with open(path, "a", encoding="utf-8") as f:
                     f.write(line)
