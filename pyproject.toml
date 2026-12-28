@@ -1,0 +1,16 @@
+[project]
+name = "sub-overlay"
+version = "0.1.0"
+requires-python = "==3.12.*"
+dependencies = [
+    "pyside6-essentials",
+    "mss",
+    "rapidocr>=3.10.1",
+    "onnxruntime>=1.32.0",
+]
+
+[dependency-groups]
+dev = ["pyinstaller", "pytest"]
+
+[tool.pytest.ini_options]
+addopts = "-p no:cacheprovider"

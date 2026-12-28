@@ -1,0 +1,17 @@
+# local settings and build output
+settings.json
+selftest.txt
+*.log
+dist/
+build/
+.tools/
+.venv/
+__pycache__/
+.pytest_cache/
+
+# local working notes, not for publishing
+AGENTS.md
+CLAUDE.md
+SPEC.md
+design/
+HUONG_DAN.txt
