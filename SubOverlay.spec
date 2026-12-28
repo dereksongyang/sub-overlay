@@ -14,5 +14,5 @@ a.datas = [d for d in a.datas if not d[0].endswith(".onnx") or "v6_det_small" in
 a.binaries = [b for b in a.binaries if not any(s in b[0] for s in ("opencv_videoio_ffmpeg", "opengl32sw", "_avif"))]
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, exclude_binaries=True, name="SubOverlay", console=False, upx=False,
-          contents_directory="lib")
+          icon="assets/icon.ico", contents_directory="lib")
 COLLECT(exe, a.binaries, a.datas, name="SubOverlay", upx=False)

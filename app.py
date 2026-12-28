@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from ctypes import wintypes
 
 from PySide6.QtCore import QEvent, QObject, QRect, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QImage, QPainter
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QImage, QPainter
 from PySide6.QtWidgets import (
     QApplication, QColorDialog, QComboBox, QDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
     QSlider, QWidget,
@@ -24,9 +24,6 @@ INTERVAL = 0.25  # 秒，两次截屏的间隔
 CLEAR_AFTER = 4  # 秒，字幕消失多久后清空译文
 
 user32 = ctypes.windll.user32
-user32.SetWindowDisplayAffinity.argtypes = [wintypes.HWND, wintypes.DWORD]
-user32.GetWindowDisplayAffinity.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
-WDA_EXCLUDEFROMCAPTURE = 0x11
 
 
 def cursor_pos():
@@ -42,20 +39,6 @@ def grab(capture, region):
     x, y, w, h = region
     shot = capture.grab({"left": x, "top": y, "width": w, "height": h})
     return np.frombuffer(shot.bgra, np.uint8).reshape(shot.height, shot.width, 4)[:, :, :3]
-
-
-class CaptureExcluder(QObject):
-    """程序的每个顶层窗口（含颜色对话框、下拉框）一显示就排除在截屏之外。"""
-    failed = Signal()
-
-    def eventFilter(self, obj, event):
-        if event.type() == QEvent.Type.Show and isinstance(obj, QWidget) and obj.isWindow():
-            hwnd, value = int(obj.winId()), wintypes.DWORD()
-            user32.SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE)
-            user32.GetWindowDisplayAffinity(hwnd, ctypes.byref(value))
-            if value.value != WDA_EXCLUDEFROMCAPTURE:
-                self.failed.emit()
-        return False
 
 
 class Engine(QObject):
@@ -595,10 +578,12 @@ def main():
     parser.add_argument("--region", help="调试：x,y,w,h 物理像素")
     parser.add_argument("--autostart", action="store_true", help="调试：启动后自动开始")
     parser.add_argument("--log", help="调试：把识别、译文和耗时追加到这个文件")
-    parser.add_argument("--allow-capture", action="store_true", help="调试：允许被截屏（只为拍演示图）")
     args = parser.parse_args()
 
     app = QApplication(sys.argv[:1])
+    icon = os.path.join(APP_DIR, "assets", "icon.ico") if not getattr(sys, "frozen", False) else ""
+    if icon and os.path.exists(icon):
+        app.setWindowIcon(QIcon(icon))
     if args.selftest:
         sys.exit(selftest())
 
@@ -617,11 +602,6 @@ def main():
         window.show_status("程序出了点问题，请重新打开 / Chương trình gặp lỗi, hãy mở lại", True)
 
     sys.excepthook = on_crash
-    if not args.allow_capture:
-        excluder = CaptureExcluder(app)
-        excluder.failed.connect(lambda: window.show_status(
-            "字幕窗请不要盖住中文字幕 / Đừng để cửa sổ dịch che phụ đề tiếng Trung", True))
-        app.installEventFilter(excluder)
     window.show()
     if args.autostart:
         window.toggle()
