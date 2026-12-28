@@ -133,14 +133,30 @@ def strip_thinking(text):
     return re.sub(r"<\|[^<>]*\|>", "", text).strip()
 
 
-def parse_reply(data):
+class EmptyReply(TranslateError):
+    """模型回了话，但内容剥掉思考标记后什么都不剩。"""
+
+
+def reply_texts(data):
+    """模型正文的候选：有的服务把思考单独放在 reasoning_content 字段里。"""
     try:
-        text = strip_thinking(data["choices"][0]["message"]["content"])
+        message = data["choices"][0]["message"]
     except (KeyError, IndexError, TypeError):
         raise TranslateError("模型返回的内容看不懂 / Mô hình trả về dữ liệu lạ") from None
-    if not text:
-        raise TranslateError("模型没有给出译文，请换一个模型 / Mô hình không trả lời, hãy đổi mô hình")
-    return " ".join(text.split())
+    if not isinstance(message, dict):
+        raise TranslateError("模型返回的内容看不懂 / Mô hình trả về dữ liệu lạ")
+    return [message.get(name) or "" for name in ("content", "reasoning_content", "reasoning")]
+
+
+def parse_reply(data):
+    texts = reply_texts(data)
+    for raw in texts:
+        text = strip_thinking(raw)
+        if text:
+            return " ".join(text.split())
+    error = EmptyReply("模型没有给出译文，请再试一次或换一个模型 / Mô hình không trả lời, hãy thử lại hoặc đổi mô hình")
+    error.raw = " | ".join(repr(t[:200]) for t in texts) + f" | {str(data)[:200]}"
+    raise error
 
 
 class Translator:
@@ -185,7 +201,8 @@ class Translator:
 
     def _chat(self, messages):
         if not self.model:
-            chat = [name for name in self.models() if "embed" not in name.lower()]
+            chat = [name for name in self.models()
+                    if not any(word in name.lower() for word in ("embed", "whisper", "phonon", "rerank"))]
             if not chat:
                 raise TranslateError("服务器上没有模型 / Máy chủ không có mô hình nào")
             self.model = chat[0]
@@ -214,7 +231,15 @@ class Translator:
         for source, translated in self.history[-6:]:
             messages += [{"role": "user", "content": source}, {"role": "assistant", "content": translated}]
         messages.append({"role": "user", "content": text})
-        translated = parse_reply(self._chat(messages))
+        try:
+            translated = parse_reply(self._chat(messages))
+        except EmptyReply:
+            # 带上上下文时模型偶尔只回思考不说话：去掉历史、放宽长度再问一次
+            retry = [messages[0], {"role": "user", "content": text}]
+            try:
+                translated = parse_reply(self._chat(retry))
+            except EmptyReply as e:
+                raise TranslateError(str(e)) from None
         self.cache[key] = translated
         self.history.append((text, translated))
         return translated

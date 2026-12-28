@@ -115,6 +115,7 @@ class Engine(QObject):
         try:
             result = self.translator.translate(text)
         except core.TranslateError as e:
+            self.log(f"ERROR {e} {getattr(e, 'raw', '')} source={text}")
             if number == self.latest:
                 self.status.emit(str(e), True)
             return
@@ -588,9 +589,17 @@ def main():
         sys.exit(selftest())
 
     def log(text):
-        if args.log:
-            with open(args.log, "a", encoding="utf-8") as f:
-                f.write(f"{time.time():.3f} {text}\n")
+        line = f"{time.strftime('%H:%M:%S')} {text}\n"
+        for path in (args.log, os.path.join(APP_DIR, "app.log")):
+            if not path:
+                continue
+            try:
+                if os.path.getsize(path) > 500_000:
+                    os.remove(path)
+                with open(path, "a", encoding="utf-8") as f:
+                    f.write(line)
+            except OSError:
+                pass
 
     settings = core.load_settings(SETTINGS_PATH)
     if args.region:

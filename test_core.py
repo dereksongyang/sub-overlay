@@ -106,3 +106,30 @@ def test_unreachable_is_human_message():
         core.Translator({**core.DEFAULTS, "model": "m", "base_url": "http://127.0.0.1:9/v1"}).translate("你好")
     with pytest.raises(core.TranslateError):
         core.Translator({**core.DEFAULTS, "base_url": "随便写的"}).models()
+
+
+def test_parse_reply_uses_reasoning_field_when_content_empty():
+    assert core.parse_reply({"choices": [{"message": {"content": "", "reasoning_content": "<think>x</think>Xin chào"}}]}) == "Xin chào"
+
+
+def test_empty_reply_retries_once_without_history(monkeypatch):
+    calls = []
+
+    def fake_chat(self, messages):
+        calls.append(messages)
+        if len(calls) == 1:
+            return {"choices": [{"message": {"content": "<think>hmm</think>"}}]}
+        return reply("Xin chào")
+
+    monkeypatch.setattr(core.Translator, "_chat", fake_chat)
+    translator = core.Translator({**core.DEFAULTS, "model": "m"})
+    translator.history = [("旧句", "Câu cũ")]
+    assert translator.translate("你好") == "Xin chào"
+    assert len(calls[0]) == 4 and len(calls[1]) == 2
+
+
+def test_empty_reply_twice_is_translate_error(monkeypatch):
+    monkeypatch.setattr(core.Translator, "_chat",
+                        lambda self, messages: {"choices": [{"message": {"content": ""}}]})
+    with pytest.raises(core.TranslateError, match="没有给出译文"):
+        core.Translator({**core.DEFAULTS, "model": "m"}).translate("你好")
