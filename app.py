@@ -513,8 +513,14 @@ class BackendDialog(QDialog):
 
     @staticmethod
     def list_models(translator):
-        models = translator.models()
-        return f"找到 {len(models)} 个模型 / Tìm thấy {len(models)} mô hình", False, models
+        found = translator.models()
+        models = [name for name in found if core.is_chat_model(name)]
+        if not models:
+            return ("服务器上没有已加载的翻译模型，请先在 LM Studio 加载 / "
+                    "Chưa có mô hình dịch nào được nạp, hãy nạp mô hình trong LM Studio trước"), False, None
+        skipped = len(found) - len(models)
+        note = f"（已跳过 {skipped} 个语音/向量模型 / bỏ qua {skipped} mô hình không phải chat）" if skipped else ""
+        return f"找到 {len(models)} 个模型 / Tìm thấy {len(models)} mô hình {note}", False, models
 
     def done_(self, text, is_error, models):
         self.test_button.setEnabled(True)

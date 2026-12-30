@@ -120,6 +120,16 @@ def frame_changed(old, new):
 
 
 # ---------- 翻译 ----------
+NOT_CHAT_WORDS = ("embed", "whisper", "phonon", "rerank", "tts", "audio")
+
+
+def is_chat_model(name):
+    """语音识别、向量、语音合成这类模型不能翻译；LM Studio 自带一个 phonon 会常驻在模型列表里。"""
+    lower = name.lower()
+    return not any(word in lower for word in NOT_CHAT_WORDS)
+
+
+
 class TranslateError(Exception):
     """str(e) 就是给使用者看的双语提示。"""
 
@@ -201,8 +211,7 @@ class Translator:
 
     def _chat(self, messages):
         if not self.model:
-            chat = [name for name in self.models()
-                    if not any(word in name.lower() for word in ("embed", "whisper", "phonon", "rerank"))]
+            chat = [name for name in self.models() if is_chat_model(name)]
             if not chat:
                 raise TranslateError("服务器上没有模型 / Máy chủ không có mô hình nào")
             self.model = chat[0]

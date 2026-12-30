@@ -133,3 +133,10 @@ def test_empty_reply_twice_is_translate_error(monkeypatch):
                         lambda self, messages: {"choices": [{"message": {"content": ""}}]})
     with pytest.raises(core.TranslateError, match="没有给出译文"):
         core.Translator({**core.DEFAULTS, "model": "m"}).translate("你好")
+
+
+def test_is_chat_model():
+    assert core.is_chat_model("google/gemma-4-26b-a4b-qat")
+    assert not core.is_chat_model("phonon-40m-multilingual")
+    assert not core.is_chat_model("text-embedding-nomic-embed-text-v1.5")
+    assert not core.is_chat_model("whisper-large-v3")
